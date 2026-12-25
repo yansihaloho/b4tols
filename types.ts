@@ -1,9 +1,18 @@
-import type { inferRouterOutputs } from "@trpc/server";
-import type { AppRouter } from "../../api/router";
+export type TokenResponse = {
+  access_token: string;
+  token_type: string;
+  expires_in: number;
+  refresh_token?: string;
+  scope: string;
+};
 
-export type RouterOutputs = inferRouterOutputs<AppRouter>;
-export type MaskedAccount = RouterOutputs["fbmam"]["listAccounts"]["rows"][number];
-export type DeviceRow = RouterOutputs["fbmam"]["listDevices"][number];
-export type JobRow = RouterOutputs["fbmam"]["listJobs"][number];
-export type MediaFolderRow = RouterOutputs["fbmam"]["listMediaFolders"][number];
-export type BatchTotpEntry = { code: string; remainingSec: number; valid: boolean; receivedAt: number };
+export type SessionPayload = {
+  unionId: string;
+  clientId: string;
+};
+
+export type UserProfile = {
+  user_id: string;
+  name: string;
+  avatar_url: string;
+};

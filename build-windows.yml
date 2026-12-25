@@ -1,0 +1,109 @@
+name: Build Windows Runner & Installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      sign_authenticode:
+        description: 'Sign .exe with FBMAM_PFX_BASE64 secret (requires Authenticode cert)'
+        type: boolean
+        default: false
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Run FBMAM.Core unit tests
+        run: dotnet run --project desktop/FBMAM.Tests/FBMAM.Tests.csproj -c Release
+
+      - name: Publish self-contained single-file runner (win-x64)
+        run: dotnet publish desktop/FBMAM.Runner/FBMAM.Runner.csproj -c Release -r win-x64 --self-contained true -o D:\fbmam-publish
+
+      - name: Copy icon and guide into publish folder
+        shell: pwsh
+        run: |
+          Copy-Item desktop/FBMAM.Runner/app.ico D:\fbmam-publish\app.ico -Force
+          Copy-Item installer/Panduan-FBMAM.txt D:\fbmam-publish\Panduan-FBMAM.txt -Force
+
+      - name: Decode Authenticode PFX (optional)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.sign_authenticode }}
+        shell: pwsh
+        env:
+          FBMAM_PFX_BASE64: ${{ secrets.FBMAM_PFX_BASE64 }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:FBMAM_PFX_BASE64)) { throw "Secret FBMAM_PFX_BASE64 belum diatur." }
+          [IO.File]::WriteAllBytes("D:\fbmam.pfx", [Convert]::FromBase64String($env:FBMAM_PFX_BASE64))
+
+      - name: Sign runner executable (optional)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.sign_authenticode }}
+        shell: pwsh
+        env:
+          FBMAM_PFX_PASSWORD: ${{ secrets.FBMAM_PFX_PASSWORD }}
+        run: |
+          $st = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+          $args = @("sign","/fd","SHA256","/td","SHA256","/tr","http://timestamp.digicert.com","/f","D:\fbmam.pfx")
+          if ($env:FBMAM_PFX_PASSWORD) { $args += @("/p",$env:FBMAM_PFX_PASSWORD) }
+          $args += "D:\fbmam-publish\FBMAM.Runner.exe"
+          & $st @args
+          if ($LASTEXITCODE -ne 0) { throw "Sign runner failed" }
+
+      - name: Build Portable ZIP
+        shell: pwsh
+        run: |
+          Compress-Archive -Path D:\fbmam-publish\FBMAM.Runner.exe, D:\fbmam-publish\Panduan-FBMAM.txt -DestinationPath D:\FBMAM-Runner-Portable-2.0.0.zip -CompressionLevel Optimal
+
+      - name: Install NSIS via Chocolatey
+        shell: pwsh
+        run: |
+          choco install nsis --no-progress -y
+          if (-not (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) {
+            $m = Get-Command makensis.exe -ErrorAction SilentlyContinue
+            if ($m) { New-Item -ItemType Directory -Force -Path "C:\Program Files (x86)\NSIS" | Out-Null; Copy-Item $m.Source "C:\Program Files (x86)\NSIS\makensis.exe" }
+          }
+
+      - name: Build NSIS Installer
+        shell: pwsh
+        run: |
+          & "C:\Program Files (x86)\NSIS\makensis.exe" /INPUTCHARSET UTF8 /DAPP_DIR=D:\fbmam-publish /DOUT_FILE=D:\FBMAM-Setup-2.0.0.exe /DGUIDE_FILE=Panduan-FBMAM.txt installer\fbmam-setup.nsi
+          if ($LASTEXITCODE -ne 0) { throw "makensis failed" }
+
+      - name: Sign Setup executable (optional)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.sign_authenticode }}
+        shell: pwsh
+        env:
+          FBMAM_PFX_PASSWORD: ${{ secrets.FBMAM_PFX_PASSWORD }}
+        run: |
+          $st = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+          $args = @("sign","/fd","SHA256","/td","SHA256","/tr","http://timestamp.digicert.com","/f","D:\fbmam.pfx")
+          if ($env:FBMAM_PFX_PASSWORD) { $args += @("/p",$env:FBMAM_PFX_PASSWORD) }
+          $args += "D:\FBMAM-Setup-2.0.0.exe"
+          & $st @args
+          if ($LASTEXITCODE -ne 0) { throw "Sign setup failed" }
+
+      - name: Print SHA256 checksums
+        shell: pwsh
+        run: |
+          Get-FileHash D:\FBMAM-Setup-2.0.0.exe -Algorithm SHA256 | Format-List
+          Get-FileHash D:\FBMAM-Runner-Portable-2.0.0.zip -Algorithm SHA256 | Format-List
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: FBMAM-Windows-v2
+          path: |
+            D:\FBMAM-Setup-2.0.0.exe
+            D:\FBMAM-Runner-Portable-2.0.0.zip
+          retention-days: 30
