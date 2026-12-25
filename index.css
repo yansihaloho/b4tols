@@ -1,0 +1,111 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root,
+  .dark {
+    --background: 222 68% 4%;
+    --foreground: 40 28% 94%;
+    --card: 222 46% 9%;
+    --card-foreground: 40 28% 94%;
+    --popover: 220 43% 11%;
+    --popover-foreground: 40 28% 94%;
+    --primary: 188 86% 53%;
+    --primary-foreground: 222 68% 4%;
+    --secondary: 220 43% 12%;
+    --secondary-foreground: 40 28% 94%;
+    --muted: 220 43% 12%;
+    --muted-foreground: 217 24% 68%;
+    --accent: 220 38% 15%;
+    --accent-foreground: 188 86% 53%;
+    --destructive: 0 91% 71%;
+    --destructive-foreground: 222 68% 4%;
+    --border: 220 42% 18%;
+    --input: 220 42% 20%;
+    --ring: 188 86% 53%;
+    --radius: 0.5rem;
+    --sidebar-background: 222 46% 7%;
+    --sidebar-foreground: 40 28% 94%;
+    --sidebar-primary: 188 86% 53%;
+    --sidebar-primary-foreground: 222 68% 4%;
+    --sidebar-accent: 220 43% 12%;
+    --sidebar-accent-foreground: 40 28% 94%;
+    --sidebar-border: 220 42% 18%;
+    --sidebar-ring: 188 86% 53%;
+  }
+
+  * {
+    @apply border-border;
+    scrollbar-width: thin;
+    scrollbar-color: #1a2540 transparent;
+  }
+
+  html {
+    background-color: #050810;
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: 'Inter Tight', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    min-height: 100dvh;
+  }
+
+  code, pre, .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  *:focus-visible {
+    outline: 2px solid #22d3ee;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px rgba(34, 211, 238, 0.18);
+  }
+}
+
+@layer utilities {
+  .panel-surface {
+    background: linear-gradient(180deg, #0d1423 0%, #0c1220 100%);
+    border: 1px solid #1a2540;
+  }
+  .scanline-banner {
+    background-image:
+      radial-gradient(ellipse at 15% 0%, rgba(34, 211, 238, 0.11), transparent 60%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.015) 0px, rgba(255,255,255,0.015) 1px, transparent 1px, transparent 3px);
+  }
+  .mono-label {
+    font-family: 'JetBrains Mono', monospace;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    font-size: 10.5px;
+  }
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.animate-status-pulse {
+  animation: pulse-dot 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Perluas area sentuh checkbox tanpa mengubah ukuran visual (target 44x44px, WCAG 2.5.8) */
+[data-slot="checkbox"] {
+  position: relative;
+}
+[data-slot="checkbox"]::after {
+  content: "";
+  position: absolute;
+  inset: -14px;
+}
